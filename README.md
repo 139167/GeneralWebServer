@@ -11,15 +11,7 @@
 To compile the web server, follow these steps:
 
 ```bash
-# 1. Create the project directory structure
-mkdir -p simple-http-server/{src,build,public}
-
-# 2. Create all the source files as shown in the project structure
-
-# 3. Navigate to the project directory
-cd simple-http-server
-
-# 4. Build the project using make
+# Build the project using make
 make
 ```
 
