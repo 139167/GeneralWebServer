@@ -1,5 +1,3 @@
-Here's the detailed build, run, and feature documentation in Markdown format:
-
 # Simple HTTP Server in C
 
 ## Table of Contents
