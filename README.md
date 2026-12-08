@@ -1,96 +1,107 @@
-# Simple HTTP Server in C
+# General Web Server
 
-## Table of Contents
-1. [Build Instructions](#build-instructions)
-2. [Running the Server](#running-the-server)
-3. [Features](#features)
-4. [Project Structure](#project-structure)
+A small static file server written in C on top of POSIX sockets. It serves a
+document root over HTTP/1.1 on port 8080 and includes a bundled Desmos graphing
+calculator page as a demo.
 
-## Build Instructions
-
-To compile the web server, follow these steps:
-
-```bash
-# Build the project using make
-make
 ```
-
-The build process will:
-- Compile all C source files in the `src/` directory
-- Place object files in the `build/` directory
-- Create the final executable `server` in the `build/` directory
-
-## Running the Server
-
-After successful compilation, start the server with:
-
-```bash
-./build/server public
+$ make
+$ ./build/server public
+Starting server on port 8080, serving from public
+Server listening on port 8080...
 ```
-
-This will:
-- Start the server on port 8080
-- Serve files from the `public/` directory
-- Print connection information to stdout
-
-To access the server:
-1. Open a web browser
-2. Navigate to: `http://localhost:8080/`
-
-To stop the server: Press `Ctrl+C` in the terminal where it's running
 
 ## Features
 
-### Implemented Features
+- HTTP/1.1 `GET` requests, one request per connection (`Connection: close`).
+- Static file serving from a document root passed on the command line.
+- `/` resolves to `index.html`; paths without an extension fall back to `<path>.html`.
+- MIME type detection by extension for HTML, CSS, JavaScript, JPEG, PNG and GIF.
+- Custom `404.html` page when a resource does not exist.
+- Path traversal attempts (`../`, `..\`) are rejected with `403 Forbidden`.
+- Error responses for `400`, `403`, `404`, `500` and `501` (non-GET methods).
+- Single-threaded blocking accept loop with `SO_REUSEADDR`.
 
-- **HTTP/1.1 GET Requests**:
-  - Supports basic GET requests for static files
-  - Automatically serves `index.html` for root path (`/`)
+## Requirements
 
-- **Static File Serving**:
-  - HTML, CSS, JavaScript files
-  - Common image formats (JPEG, PNG, GIF)
-  - Plain text files
+- Linux or macOS
+- `gcc` (or `clang`) and `make`
 
-- **Error Handling**:
-  - 400 Bad Request
-  - 404 Not Found
-  - 500 Internal Server Error
-  - 501 Not Implemented (for non-GET methods)
+## Build
 
-- **MIME Type Detection**:
-  - Automatic Content-Type header based on file extension
-  - Supports common web formats
-
-- **Basic HTTP Headers**:
-  - Server identification
-  - Content-Length
-  - Date
-  - Connection management
-
-### Technical Details
-
-- Single-threaded, blocking I/O model
-- Uses POSIX sockets for network communication
-- Simple request parsing
-- Memory-safe buffer handling
-- Proper file descriptor management
-
-## Project Structure
-
-```
-simple-http-server/
-├── Makefile                # Build configuration
-├── src/                    # Source code
-│   ├── main.c              # Entry point
-│   ├── server.[ch]         # Server initialization and main loop
-│   ├── request.[ch]        # Request parsing and handling
-│   ├── response.[ch]       # Response generation
-│   └── util.[ch]           # Utility functions
-├── build/                  # Build artifacts (created during compilation)
-└── public/                 # Web content directory
-    ├── index.html          # Default homepage
-    └── 404.html            # Custom 404 error page
+```bash
+make          # compile sources into build/ and link build/server
+make clean    # remove the build directory
 ```
 
-The server is designed to be simple yet extensible, providing a solid foundation for building more complex web applications in C.
+## Run
+
+```bash
+./build/server public
+# or
+make run
+```
+
+Then open <http://localhost:8080/>. Stop the server with `Ctrl+C`.
+
+The server binds to `INADDR_ANY:8080`; the port is currently hard-coded in
+`src/main.c`.
+
+## Routes
+
+| Request | Result |
+| --- | --- |
+| `/` | `public/index.html` |
+| `/desmos.html` | Desmos graphing calculator demo |
+| `/js/*`, `/css/*`, `/images/*` | Static assets from the document root |
+| Existing file | Served with its MIME type |
+| Missing file | `public/404.html` |
+| Path containing `..` | `403 Forbidden` |
+| Non-GET method | `501 Not Implemented` |
+
+## Project structure
+
+```
+General Web Server/
+├── Makefile                # Build rules
+├── src/
+│   ├── main.c              # Entry point, port and document root
+│   ├── server.c            # Socket setup and accept loop
+│   ├── request.c           # Request parsing and path resolution
+│   ├── response.c          # Response headers, file streaming, MIME types
+│   ├── util.c              # Reserved for shared helpers (currently empty)
+│   └── *.h
+├── public/
+│   ├── index.html          # Landing page
+│   ├── desmos.html         # Desmos demo page
+│   ├── 404.html            # Custom not-found page
+│   └── js/
+│       ├── desmos.js       # Calculator setup for the demo page
+│       └── main.js         # Vendored Desmos API bundle (~4 MB, third-party)
+└── build/                  # Generated by make (not tracked)
+```
+
+## How it works
+
+1. `main` validates the document root argument and calls `start_server`.
+2. `server.c` creates the listening socket and accepts connections in a loop.
+3. `request.c` reads the request line, takes the method and target, rejects
+   traversal attempts, resolves the target to a path under the document root and
+   checks readability.
+4. `response.c` stat()s the file, writes the status line and headers
+   (`Server`, `Date`, `Content-Type`, `Content-Length`, `Connection`) and streams
+   the body in 8 KB chunks.
+
+## Limitations
+
+- Single-threaded and blocking: one slow client stalls the accept loop.
+- No keep-alive, `HEAD`, `POST`, byte-range requests or caching headers.
+- No index listing and no dynamic content.
+- Port is fixed at 8080.
+
+These are good next steps if you want to extend the project.
+
+## Third-party notice
+
+`public/js/main.js` is a vendored copy of the Desmos API bundle and remains
+subject to Desmos' own terms. Everything else is original code.
