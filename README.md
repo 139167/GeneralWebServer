@@ -101,6 +101,10 @@ General Web Server/
 
 These are good next steps if you want to extend the project.
 
+## License
+
+Released under the [Apache License 2.0](LICENSE).
+
 ## Third-party notice
 
 `public/js/main.js` is a vendored copy of the Desmos API bundle and remains
